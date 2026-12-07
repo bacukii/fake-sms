@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#EFF1F6" />
+  <title>fake sms</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <style>
+    svg { width: 22px; height: 22px; }
+  </style>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- LAYAR 1: RUANG OBROLAN -->
+  <div id="chat-view" class="screen active">
+    <header class="top-bar">
+      <button id="btn-back-chat" class="icon-btn" aria-label="Kembali">
+        <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+      </button>
+      <div id="header-contact-trigger" class="contact-header">
+        <div class="avatar-sm">
+          <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+        </div>
+        <span id="display-contact-number" class="contact-title">0831-9921-3078</span>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" aria-label="Panggil">
+          <svg viewBox="0 0 24 24"><path d="M20.01 15.38c-1.23 0-2.42-.2-3.53-.56-.35-.12-.74-.03-1.01.24l-1.57 1.97c-2.83-1.35-5.48-3.9-6.89-6.83l1.95-1.66c.27-.28.35-.67.24-1.02-.37-1.11-.56-2.3-.56-3.53 0-.54-.45-.99-.99-.99H4.19C3.65 3 3 3.24 3 3.99 3 13.28 10.73 21 20.01 21c.71 0 .99-.63.99-1.18v-3.45c0-.54-.45-.99-.99-.99z"/></svg>
+        </button>
+        <button id="btn-open-details" class="icon-btn menu-dot-wrap" aria-label="Opsi lainnya">
+          <svg viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+          <span class="badge-dot"></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- AREA OBROLAN DENGAN ROUNDED TOP CORNER -->
+    <div class="chat-surface">
+      <main id="message-container" class="chat-body"></main>
+
+      <footer class="composer-bar">
+        <div class="input-pill">
+          <button id="btn-toggle-editor" class="plus-sparkle-btn" aria-label="Pengaturan percakapan">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 4.2a7.8 7.8 0 1 1-7.25 4.95" fill="none" stroke="#44474F" stroke-width="1.75" stroke-linecap="round"/>
+              <path d="M12 8.6v6.8M8.6 12h6.8" fill="none" stroke="#44474F" stroke-width="1.75" stroke-linecap="round"/>
+              <path d="M6.2 2.2l.75 2 2 .75-2 .75-.75 2-.75-2-2-.75 2-.75z" fill="#44474F"/>
+            </svg>
+          </button>
+          <input id="chat-input" type="text" placeholder="Pesan teks" autocomplete="off" />
+          <button class="icon-btn-sm" aria-label="Emoji">
+            <svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"/></svg>
+          </button>
+          <button id="btn-gallery" class="icon-btn-sm" aria-label="Galeri">
+            <svg viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+          </button>
+        </div>
+
+        <button id="btn-send-or-mic" class="action-fab" aria-label="Kirim atau pesan suara">
+          <svg id="icon-mic" viewBox="0 0 24 24">
+            <path d="M7 10h2v4H7v-4zm4-4h2v12h-2V6zm4 3h2v6h-2V9zm-12 2h2v2H3v-2zm16 0h2v2h-2v-2z"/>
+          </svg>
+          <svg id="icon-send" class="hidden" viewBox="0 0 36 36">
+            <path d="M10.5 8.5L26.5 15L10.5 21.5L13.2 15L10.5 8.5ZM13.2 15H19.5" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>
+            <text x="18" y="30" text-anchor="middle" fill="#FFFFFF" font-size="7.5" font-weight="600" font-family="Roboto, sans-serif" letter-spacing="0.4">SMS</text>
+          </svg>
+        </button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- LAYAR 2: DETAIL KONTAK -->
+  <div id="details-view" class="screen">
+    <header class="top-bar">
+      <button id="btn-back-details" class="icon-btn" aria-label="Kembali ke obrolan">
+        <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+      </button>
+    </header>
+
+    <div class="details-content">
+      <div class="details-hero">
+        <div class="avatar-lg">
+          <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+        </div>
+        <h1 id="details-contact-number" class="details-number">0831-9921-3078</h1>
+      </div>
+
+      <div class="quick-actions-grid">
+        <div class="qa-item">
+          <div class="qa-pill"><svg viewBox="0 0 24 24"><path d="M20.01 15.38c-1.23 0-2.42-.2-3.53-.56-.35-.12-.74-.03-1.01.24l-1.57 1.97c-2.83-1.35-5.48-3.9-6.89-6.83l1.95-1.66c.27-.28.35-.67.24-1.02-.37-1.11-.56-2.3-.56-3.53 0-.54-.45-.99-.99-.99H4.19C3.65 3 3 3.24 3 3.99 3 13.28 10.73 21 20.01 21c.71 0 .99-.63.99-1.18v-3.45c0-.54-.45-.99-.99-.99z"/></svg></div>
+          <span>Panggil</span>
+        </div>
+        <div class="qa-item">
+          <div class="qa-pill"><svg viewBox="0 0 24 24"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg></div>
+          <span>Video</span>
+        </div>
+        <div class="qa-item">
+          <div class="qa-pill"><svg viewBox="0 0 24 24"><path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></div>
+          <span>Tambahkan kontak</span>
+        </div>
+        <div class="qa-item">
+          <div class="qa-pill"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></div>
+          <span>Telusuri di chat</span>
+        </div>
+      </div>
+
+      <div class="settings-card-group">
+        <div class="settings-row">
+          <svg viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8z"/></svg>
+          <span>Tema chat</span>
+        </div>
+        <div class="settings-row">
+          <svg viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+          <span>Tunda chat</span>
+        </div>
+        <div class="settings-row">
+          <svg viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2zm-2 1H8v-6c0-2.48 1.51-4.5 4-4.5s4 2.02 4 4.5v6z"/></svg>
+          <span>Notifikasi</span>
+        </div>
+        <div class="settings-row">
+          <svg viewBox="0 0 24 24"><path d="M20.54 5.23l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z"/></svg>
+          <span>Arsipkan</span>
+        </div>
+        <div class="settings-row danger">
+          <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9C4.63 15.55 4 13.85 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1C19.37 8.45 20 10.15 20 12c0 4.42-3.58 8-8 8z"/></svg>
+          <span>Blokir &amp; laporkan spam</span>
+        </div>
+      </div>
+
+      <div class="person-card">
+        <div class="person-card-top">
+          <span class="muted-label">1 orang lainnya</span>
+          <span class="create-group-btn">
+            <svg viewBox="0 0 24 24"><path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+            Buat grup
+          </span>
+        </div>
+        <div class="person-card-row">
+          <div class="avatar-sm">
+            <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+          </div>
+          <span id="details-bottom-number" class="person-number">0831-9921-3078</span>
+          <svg class="more-dots-sm" viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PENGATURAN PERCAKAPAN -->
+  <div id="editor-modal" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>Pengaturan Percakapan</h3>
+        <button id="btn-close-editor" class="close-btn">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="field-group">
+          <label>Nomor / Nama Kontak (Otomatis format +62 → 08xx)</label>
+          <input id="edit-contact-input" type="text" placeholder="0831-9921-3078" />
+        </div>
+
+        <div class="field-group">
+          <div class="section-row-head">
+            <label>Urutan Percakapan Saat Ini</label>
+            <button id="btn-clear-all" type="button" class="text-danger-btn">Hapus Semua</button>
+          </div>
+          <div id="conversation-preview-list" class="conv-list"></div>
+        </div>
+
+        <!-- BLOK 1: ISI PESAN KELUAR -->
+        <div class="composer-card outgoing-card">
+          <div class="card-badge-row">
+            <span class="badge-out">Pesan Keluar (Saya • Kanan)</span>
+          </div>
+          <div class="time-24-row">
+            <select id="out-day-select" class="day-select">
+              <option value="Hari ini" selected>Hari ini</option>
+              <option value="Kemarin">Kemarin</option>
+              <option value="">Tanpa hari</option>
+            </select>
+            <div class="clock-24-box" title="Format 24 Jam (00-23 : 00-59)">
+              <input id="out-hour" type="number" min="0" max="23" value="13" />
+              <span>:</span>
+              <input id="out-minute" type="number" min="0" max="59" value="10" />
+            </div>
+            <button id="btn-add-outgoing" type="button" class="btn-mini-add">+ Keluar</button>
+          </div>
+          <textarea id="out-message-text" rows="3" placeholder="Isi pesan keluar..."></textarea>
+        </div>
+
+        <!-- BLOK 2: ISI PESAN MASUK -->
+        <div class="composer-card incoming-card">
+          <div class="card-badge-row">
+            <span class="badge-in">Pesan Masuk (Pelanggan • Kiri)</span>
+            <button id="btn-quick-cancel" type="button" class="chip-btn">Isi "Cancel"</button>
+          </div>
+          <div class="time-24-row">
+            <select id="in-day-select" class="day-select">
+              <option value="Hari ini" selected>Hari ini</option>
+              <option value="Kemarin">Kemarin</option>
+              <option value="">Tanpa hari</option>
+            </select>
+            <div class="clock-24-box" title="Format 24 Jam (00-23 : 00-59)">
+              <input id="in-hour" type="number" min="0" max="23" value="14" />
+              <span>:</span>
+              <input id="in-minute" type="number" min="0" max="59" value="36" />
+            </div>
+            <button id="btn-add-incoming" type="button" class="btn-mini-add">+ Masuk</button>
+          </div>
+          <textarea id="in-message-text" rows="2" placeholder="Isi pesan masuk / balasan..."></textarea>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-apply-pair" type="button" class="btn-primary">Simpan &amp; Terapkan</button>
+          <button id="btn-reset-default" type="button" class="btn-secondary">Reset Contoh</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
+
