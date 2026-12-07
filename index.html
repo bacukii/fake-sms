@@ -154,7 +154,7 @@
     <div class="modal-sheet">
       <div class="modal-header">
         <h3>Pengaturan Percakapan</h3>
-        <button id="btn-close-editor" class="close-btn">&times;</button>
+        <button id="btn-close-editor" class="close-btn" aria-label="Tutup">&times;</button>
       </div>
 
       <div class="modal-body">
@@ -175,6 +175,7 @@
         <div class="composer-card outgoing-card">
           <div class="card-badge-row">
             <span class="badge-out">Pesan Keluar (Saya • Kanan)</span>
+            <button id="btn-cancel-edit-out" type="button" class="chip-btn hidden">Batal Edit</button>
           </div>
           <div class="time-24-row">
             <select id="out-day-select" class="day-select">
@@ -183,9 +184,9 @@
               <option value="">Tanpa hari</option>
             </select>
             <div class="clock-24-box" title="Format 24 Jam (00-23 : 00-59)">
-              <input id="out-hour" type="number" min="0" max="23" value="13" />
+              <input id="out-hour" type="number" inputmode="numeric" min="0" max="23" value="13" />
               <span>:</span>
-              <input id="out-minute" type="number" min="0" max="59" value="10" />
+              <input id="out-minute" type="number" inputmode="numeric" min="0" max="59" value="10" />
             </div>
             <button id="btn-add-outgoing" type="button" class="btn-mini-add">+ Keluar</button>
           </div>
@@ -196,7 +197,10 @@
         <div class="composer-card incoming-card">
           <div class="card-badge-row">
             <span class="badge-in">Pesan Masuk (Pelanggan • Kiri)</span>
-            <button id="btn-quick-cancel" type="button" class="chip-btn">Isi "Cancel"</button>
+            <div class="chip-actions">
+              <button id="btn-cancel-edit-in" type="button" class="chip-btn hidden">Batal Edit</button>
+              <button id="btn-quick-cancel" type="button" class="chip-btn">Isi "Cancel"</button>
+            </div>
           </div>
           <div class="time-24-row">
             <select id="in-day-select" class="day-select">
@@ -205,9 +209,9 @@
               <option value="">Tanpa hari</option>
             </select>
             <div class="clock-24-box" title="Format 24 Jam (00-23 : 00-59)">
-              <input id="in-hour" type="number" min="0" max="23" value="14" />
+              <input id="in-hour" type="number" inputmode="numeric" min="0" max="23" value="14" />
               <span>:</span>
-              <input id="in-minute" type="number" min="0" max="59" value="36" />
+              <input id="in-minute" type="number" inputmode="numeric" min="0" max="59" value="36" />
             </div>
             <button id="btn-add-incoming" type="button" class="btn-mini-add">+ Masuk</button>
           </div>
@@ -225,4 +229,3 @@
   <script src="./app.js"></script>
 </body>
 </html>
-

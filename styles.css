@@ -67,6 +67,12 @@ body {
   place-items: center;
   cursor: pointer;
   flex-shrink: 0;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.icon-btn:active {
+  background: rgba(25, 28, 32, 0.08);
+  transform: scale(0.95);
 }
 
 .icon-btn svg {
@@ -142,15 +148,18 @@ body {
   overflow: hidden;
 }
 
-/* CHAT BODY */
+/* CHAT BODY (AMAN DI-SCROLL PENUH SAAT PESAN PANJANG) */
 .chat-body {
   flex: 1;
   overflow-y: auto;
   padding: 16px 16px 18px;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
   gap: 6px;
+}
+
+.chat-body > :first-child {
+  margin-top: auto;
 }
 
 .timestamp-divider {
@@ -175,6 +184,12 @@ body {
   justify-content: flex-start;
 }
 
+/* GROUPING GELEMBUNG BERURUTAN TANPA PEMISAH WAKTU */
+.msg-row.outgoing + .msg-row.outgoing,
+.msg-row.incoming + .msg-row.incoming {
+  margin-top: -3px;
+}
+
 .bubble {
   max-width: 82%;
   padding: 12px 16px;
@@ -193,9 +208,17 @@ body {
   border-bottom-right-radius: 6px;
 }
 
+.msg-row.outgoing + .msg-row.outgoing .bubble {
+  border-top-right-radius: 6px;
+}
+
 .msg-row.incoming .bubble {
   background: var(--bubble-in);
   border-bottom-left-radius: 6px;
+}
+
+.msg-row.incoming + .msg-row.incoming .bubble {
+  border-top-left-radius: 6px;
 }
 
 /* COMPOSER BAR */
@@ -225,11 +248,18 @@ body {
   width: 32px;
   height: 32px;
   border: none;
+  border-radius: 50%;
   background: transparent;
   display: grid;
   place-items: center;
   cursor: pointer;
   flex-shrink: 0;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.plus-sparkle-btn:active {
+  background: rgba(25, 28, 32, 0.08);
+  transform: scale(0.94);
 }
 
 .plus-sparkle-btn svg {
@@ -259,10 +289,17 @@ body {
   border: none;
   width: 30px;
   height: 30px;
+  border-radius: 50%;
   display: grid;
   place-items: center;
   cursor: pointer;
   flex-shrink: 0;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.icon-btn-sm:active {
+  background: rgba(25, 28, 32, 0.08);
+  transform: scale(0.94);
 }
 
 .icon-btn-sm svg {
@@ -281,7 +318,11 @@ body {
   place-items: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background-color 0.15s ease;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.action-fab:active {
+  transform: scale(0.95);
 }
 
 .action-fab.send-mode {
@@ -355,6 +396,7 @@ body {
   font-weight: 500;
   text-align: center;
   color: var(--text-primary);
+  cursor: pointer;
 }
 
 .qa-pill {
@@ -364,6 +406,12 @@ body {
   background: #DCE2F9;
   display: grid;
   place-items: center;
+  transition: filter 0.15s ease, transform 0.1s ease;
+}
+
+.qa-item:active .qa-pill {
+  filter: brightness(0.95);
+  transform: scale(0.97);
 }
 
 .qa-pill svg {
@@ -389,6 +437,12 @@ body {
   gap: 16px;
   font-size: 15px;
   font-weight: 400;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.settings-row:active {
+  background: #F1F3F8;
 }
 
 .settings-row svg {
@@ -474,7 +528,7 @@ body {
   max-height: 90dvh;
   overflow-y: auto;
   border-radius: 24px 24px 0 0;
-  padding: 18px 18px 24px;
+  padding: 18px 18px calc(24px + env(safe-area-inset-bottom));
 }
 
 .modal-header {
@@ -547,7 +601,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 130px;
+  max-height: 145px;
   overflow-y: auto;
   background: #F6F7FB;
   padding: 8px;
@@ -570,6 +624,11 @@ body {
   border-left-color: #8E9199;
 }
 
+.conv-item.is-editing {
+  outline: 1.5px solid #3D4E78;
+  background: #F4F7FF;
+}
+
 .conv-item-info {
   flex: 1;
   min-width: 0;
@@ -585,6 +644,24 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.conv-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.btn-edit-item {
+  background: #EDF2FF;
+  color: #2A4380;
+  border: none;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .btn-del-item {
@@ -620,6 +697,13 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 6px;
+}
+
+.chip-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .badge-out,
@@ -644,6 +728,10 @@ body {
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
+}
+
+.chip-btn:active {
+  background: #ECEEF5;
 }
 
 .time-24-row {
@@ -700,6 +788,12 @@ body {
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
+  transition: opacity 0.15s ease, transform 0.1s ease;
+}
+
+.btn-mini-add:active {
+  opacity: 0.9;
+  transform: scale(0.97);
 }
 
 .modal-actions {
@@ -717,6 +811,13 @@ body {
   font-weight: 600;
   font-size: 14px;
   cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.1s ease;
+}
+
+.btn-primary:active,
+.btn-secondary:active {
+  opacity: 0.9;
+  transform: scale(0.98);
 }
 
 .btn-primary {
@@ -728,4 +829,3 @@ body {
   background: #ECEEF5;
   color: #191C20;
 }
-
