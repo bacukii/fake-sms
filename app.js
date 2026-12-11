@@ -1,3 +1,10 @@
+function makeId() {
+  if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+    return window.crypto.randomUUID();
+  }
+  return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+}
+
 const DB_NAME = 'FakeSmsDB';
 const DB_VERSION = 1;
 const STORE_NAME = 'appState';
@@ -8,13 +15,13 @@ const DEFAULT_DATA = {
   draft: '',
   messages: [
     {
-      id: crypto.randomUUID(),
+      id: makeId(),
       timestamp: 'Hari ini • 13:10',
       type: 'outgoing',
       text: 'Halo Nando Damisi, kami dari J&T Express akan melakukan proses delivery paket COD dengan nomor waybill JY2233283485 ke alamat anda di GMIM Sentrum Bitung, Jl. Sam Ratulangi Taman sentrum MAESA BITUNG SULAWESI UTARA , mohon kesediaannya untuk memastikan apakah anda benar memesan barang COD senilai Rp 91,191?\nTerima kasih'
     },
     {
-      id: crypto.randomUUID(),
+      id: makeId(),
       timestamp: 'Hari ini • 14:36',
       type: 'incoming',
       text: 'Cancel'
@@ -27,16 +34,98 @@ let dbInstance = null;
 let saveDebounceTimer = null;
 let editingMessageId = null;
 let editingMessageType = null;
+let waitingWorker = null;
+let swRegistration = null;
+let isRefreshing = false;
+let userRequestedUpdate = false;
+let deferredInstallPrompt = null;
 
 if (navigator.storage && navigator.storage.persist) {
   navigator.storage.persist();
 }
 
+function showUpdateBanner(worker) {
+  waitingWorker = worker;
+  const banner = document.getElementById('sw-update-banner');
+  if (banner) banner.classList.remove('hidden');
+}
+
 if ('serviceWorker' in navigator) {
+  // Pada kunjungan pertama belum ada controller; jangan reload saat clients.claim().
+  const hadController = !!navigator.serviceWorker.controller;
+
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js');
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      swRegistration = reg;
+      if (reg.waiting && navigator.serviceWorker.controller) {
+        showUpdateBanner(reg.waiting);
+      }
+      reg.addEventListener('updatefound', () => {
+        const newWorker = reg.installing;
+        if (!newWorker) return;
+        newWorker.addEventListener('statechange', () => {
+          if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+            showUpdateBanner(newWorker);
+          }
+        });
+      });
+    }).catch(() => {
+      // Abaikan jika registrasi SW gagal (mis. mode private)
+    });
+  });
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || !userRequestedUpdate || isRefreshing) return;
+    isRefreshing = true;
+    window.location.reload();
+  });
+
+  // Cek pembaruan setiap aplikasi kembali ke layar
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && swRegistration) {
+      swRegistration.update().catch(() => {});
+    }
   });
 }
+
+const btnSwReload = document.getElementById('btn-sw-reload');
+if (btnSwReload) {
+  btnSwReload.addEventListener('click', () => {
+    userRequestedUpdate = true;
+    if (waitingWorker) {
+      waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+    } else {
+      window.location.reload();
+    }
+  });
+}
+
+// Pengalaman instal (Android/Chrome). iOS memakai Share > Add to Home Screen.
+const btnInstallApp = document.getElementById('btn-install-app');
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  if (btnInstallApp) btnInstallApp.classList.remove('hidden');
+});
+
+if (btnInstallApp) {
+  btnInstallApp.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    try {
+      await deferredInstallPrompt.userChoice;
+    } catch {
+      // Abaikan
+    }
+    deferredInstallPrompt = null;
+    btnInstallApp.classList.add('hidden');
+  });
+}
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  if (btnInstallApp) btnInstallApp.classList.add('hidden');
+});
 
 function openDB() {
   if (dbInstance) return Promise.resolve(dbInstance);
@@ -87,9 +176,23 @@ async function saveState() {
 function scheduleSaveState() {
   clearTimeout(saveDebounceTimer);
   saveDebounceTimer = setTimeout(() => {
+    saveDebounceTimer = null;
     saveState();
   }, 250);
 }
+
+// Simpan draft segera saat aplikasi disembunyikan agar tidak hilang
+function flushPendingSave() {
+  if (saveDebounceTimer) {
+    clearTimeout(saveDebounceTimer);
+    saveDebounceTimer = null;
+    saveState();
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') flushPendingSave();
+});
+window.addEventListener('pagehide', flushPendingSave);
 
 // Normalisasi nomor HP Indonesia (+62 896-5836-7250 -> 0896-5836-7250)
 function formatIndonesianPhone(raw) {
@@ -121,11 +224,45 @@ function clampClockValue(val, max) {
   return String(num).padStart(2, '0');
 }
 
-function formatTime24(dayId, hourInputId, minInputId) {
+// Format saat mengetik: hanya angka, titik dua muncul otomatis (1436 -> 14:36).
+// Angka pertama > 2 dianggap jam satu digit (9 -> 09).
+function formatClockTyping(raw) {
+  let digits = String(raw).replace(/\D/g, '');
+  if (digits.length >= 1 && digits[0] > '2') digits = '0' + digits;
+  digits = digits.slice(0, 4);
+  return digits.length > 2 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits;
+}
+
+// Rapikan jadi HH:MM (00-23 : 00-59). Kosong -> null.
+function normalizeClock(raw) {
+  const digits = String(raw).replace(/\D/g, '');
+  if (!digits) return null;
+  let hh;
+  let mm;
+  if (digits.length <= 2) {
+    hh = digits;
+    mm = '0';
+  } else if (digits.length === 3) {
+    hh = digits.slice(0, 1);
+    mm = digits.slice(1);
+  } else {
+    hh = digits.slice(0, 2);
+    mm = digits.slice(2, 4);
+  }
+  return `${clampClockValue(hh, 23)}:${clampClockValue(mm, 59)}`;
+}
+
+function getCurrentClock24() {
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+}
+
+function formatTime24(dayId, timeInputId) {
   const day = document.getElementById(dayId).value.trim();
-  const hh = clampClockValue(document.getElementById(hourInputId).value, 23);
-  const mm = clampClockValue(document.getElementById(minInputId).value, 59);
-  const clock = `${hh}:${mm}`;
+  const timeInput = document.getElementById(timeInputId);
+  // Kolom jam kosong = pakai jam sekarang
+  const clock = normalizeClock(timeInput.value) || getCurrentClock24();
+  timeInput.value = clock;
 
   return day ? `${day} • ${clock}` : clock;
 }
@@ -137,10 +274,9 @@ function getCurrentTimestamp24() {
   return `Hari ini • ${hh}:${mm}`;
 }
 
-function parseTimestampToInputs(ts, daySelectId, hourInputId, minInputId) {
+function parseTimestampToInputs(ts, daySelectId, timeInputId) {
   const daySelect = document.getElementById(daySelectId);
-  const hourInput = document.getElementById(hourInputId);
-  const minInput = document.getElementById(minInputId);
+  const timeInput = document.getElementById(timeInputId);
 
   if (!ts || !ts.trim()) {
     daySelect.value = '';
@@ -161,8 +297,7 @@ function parseTimestampToInputs(ts, daySelectId, hourInputId, minInputId) {
 
   const timeMatch = clockPart.match(/^(\d{1,2}):(\d{1,2})$/);
   if (timeMatch) {
-    hourInput.value = clampClockValue(timeMatch[1], 23);
-    minInput.value = clampClockValue(timeMatch[2], 59);
+    timeInput.value = `${clampClockValue(timeMatch[1], 23)}:${clampClockValue(timeMatch[2], 59)}`;
   }
 }
 
@@ -182,13 +317,13 @@ function startEditMessage(msg) {
 
   if (msg.type === 'outgoing') {
     document.getElementById('out-message-text').value = msg.text;
-    parseTimestampToInputs(msg.timestamp, 'out-day-select', 'out-hour', 'out-minute');
+    parseTimestampToInputs(msg.timestamp, 'out-day-select', 'out-time');
     document.getElementById('btn-add-outgoing').textContent = 'Simpan Edit';
     document.getElementById('btn-cancel-edit-out').classList.remove('hidden');
     document.getElementById('out-message-text').focus();
   } else {
     document.getElementById('in-message-text').value = msg.text;
-    parseTimestampToInputs(msg.timestamp, 'in-day-select', 'in-hour', 'in-minute');
+    parseTimestampToInputs(msg.timestamp, 'in-day-select', 'in-time');
     document.getElementById('btn-add-incoming').textContent = 'Simpan Edit';
     document.getElementById('btn-cancel-edit-in').classList.remove('hidden');
     document.getElementById('in-message-text').focus();
@@ -204,7 +339,8 @@ function renderAll() {
   document.getElementById('display-contact-number').textContent = formattedNumber;
   document.getElementById('details-contact-number').textContent = formattedNumber;
   document.getElementById('details-bottom-number').textContent = formattedNumber;
-  document.getElementById('edit-contact-input').value = formattedNumber;
+  const contactField = document.getElementById('edit-contact-input');
+  if (document.activeElement !== contactField) contactField.value = formattedNumber;
 
   const input = document.getElementById('chat-input');
   input.value = state.draft || '';
@@ -241,7 +377,7 @@ function renderConversationListInModal() {
   list.innerHTML = '';
 
   if (state.messages.length === 0) {
-    list.innerHTML = '<div style="font-size:12px;color:#565B63;text-align:center;padding:8px;">Belum ada pesan. Isi kolom di bawah.</div>';
+    list.innerHTML = '<div class="conv-empty">Belum ada pesan. Isi kolom di bawah.</div>';
     return;
   }
 
@@ -316,7 +452,7 @@ document.getElementById('btn-send-or-mic').addEventListener('click', () => {
   const text = chatInput.value.trim();
   if (!text) return;
   state.messages.push({
-    id: crypto.randomUUID(),
+    id: makeId(),
     timestamp: getCurrentTimestamp24(),
     type: 'outgoing',
     text
@@ -331,37 +467,53 @@ document.getElementById('btn-send-or-mic').addEventListener('click', () => {
 
 // Auto-format langsung saat paste atau selesai ketik nomor telepon
 const contactInput = document.getElementById('edit-contact-input');
+// Nomor langsung disimpan ke state setiap berubah, supaya renderAll()
+// (dipanggil saat menambah/mengubah/menghapus pesan) tidak mengembalikan
+// kolom ke nomor lama.
+function commitContactNumber(reformat) {
+  const num = formatIndonesianPhone(contactInput.value);
+  if (!num) return;
+  state.contactNumber = num;
+  if (reformat) contactInput.value = num;
+  scheduleSaveState();
+}
+
+contactInput.addEventListener('input', () => commitContactNumber(false));
 contactInput.addEventListener('paste', (e) => {
   e.preventDefault();
   const pasted = (e.clipboardData || window.clipboardData).getData('text');
   contactInput.value = formatIndonesianPhone(pasted);
+  commitContactNumber(false);
 });
-contactInput.addEventListener('blur', () => {
-  contactInput.value = formatIndonesianPhone(contactInput.value);
-});
+contactInput.addEventListener('blur', () => commitContactNumber(true));
 
-// Auto-format 2 digit pada input jam dan menit (00-23 : 00-59)
-[
-  ['out-hour', 23],
-  ['out-minute', 59],
-  ['in-hour', 23],
-  ['in-minute', 59]
-].forEach(([id, max]) => {
+// Input jam tunggal (24 jam): ketik 1436 -> 14:36, titik dua otomatis
+['out-time', 'in-time'].forEach((id) => {
   const el = document.getElementById(id);
-  el.addEventListener('blur', () => {
-    el.value = clampClockValue(el.value, max);
+  el.addEventListener('input', () => {
+    el.value = formatClockTyping(el.value);
   });
+  el.addEventListener('blur', () => {
+    const clock = normalizeClock(el.value);
+    if (clock) el.value = clock;
+  });
+  // Blok semua isi agar bisa langsung ditimpa. Dipanggil sinkron (bukan
+  // setTimeout) supaya tidak menimpa angka pertama yang sudah diketik.
+  el.addEventListener('focus', () => el.select());
+  el.addEventListener('click', () => el.select());
 });
 
 // Navigasi ke Layar 2 (Detail Kontak)
 function openDetails() {
   document.getElementById('chat-view').classList.remove('active');
   document.getElementById('details-view').classList.add('active');
+  document.getElementById('btn-back-details').focus();
 }
 
 function closeDetails() {
   document.getElementById('details-view').classList.remove('active');
   document.getElementById('chat-view').classList.add('active');
+  document.getElementById('header-contact-trigger').focus();
 }
 
 document.getElementById('header-contact-trigger').addEventListener('click', openDetails);
@@ -370,19 +522,50 @@ document.getElementById('btn-back-details').addEventListener('click', closeDetai
 
 // Modal Pengaturan Percakapan
 const editorModal = document.getElementById('editor-modal');
-document.getElementById('btn-toggle-editor').addEventListener('click', () => {
+const editorSheet = editorModal.querySelector('.modal-sheet');
+const screenEls = document.querySelectorAll('.screen');
+let lastFocusedBeforeModal = null;
+
+function isEditorOpen() {
+  return !editorModal.classList.contains('hidden');
+}
+
+function openEditorModal() {
+  lastFocusedBeforeModal = document.activeElement;
   resetEditMode();
   renderConversationListInModal();
   editorModal.classList.remove('hidden');
-});
+  // inert: fokus keyboard dan pembaca layar tidak keluar dari dialog
+  screenEls.forEach((el) => el.setAttribute('inert', ''));
+  editorSheet.focus();
+}
 
-document.getElementById('btn-close-editor').addEventListener('click', () => {
+function hideEditorModal() {
+  editorModal.classList.add('hidden');
+  screenEls.forEach((el) => el.removeAttribute('inert'));
+  if (lastFocusedBeforeModal && document.contains(lastFocusedBeforeModal)) {
+    lastFocusedBeforeModal.focus();
+  }
+  lastFocusedBeforeModal = null;
+}
+
+function closeEditorAndSave() {
   const num = formatIndonesianPhone(contactInput.value);
   if (num) state.contactNumber = num;
   resetEditMode();
   saveState();
   renderAll();
-  editorModal.classList.add('hidden');
+  hideEditorModal();
+}
+
+document.getElementById('btn-toggle-editor').addEventListener('click', openEditorModal);
+document.getElementById('btn-close-editor').addEventListener('click', closeEditorAndSave);
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && isEditorOpen()) {
+    e.preventDefault();
+    closeEditorAndSave();
+  }
 });
 
 document.getElementById('btn-cancel-edit-out').addEventListener('click', () => {
@@ -404,7 +587,7 @@ document.getElementById('btn-quick-cancel').addEventListener('click', () => {
 document.getElementById('btn-add-outgoing').addEventListener('click', () => {
   const text = document.getElementById('out-message-text').value.trim();
   if (!text) return;
-  const timestamp = formatTime24('out-day-select', 'out-hour', 'out-minute');
+  const timestamp = formatTime24('out-day-select', 'out-time');
 
   if (editingMessageId && editingMessageType === 'outgoing') {
     const target = state.messages.find((m) => m.id === editingMessageId);
@@ -415,7 +598,7 @@ document.getElementById('btn-add-outgoing').addEventListener('click', () => {
     resetEditMode();
   } else {
     state.messages.push({
-      id: crypto.randomUUID(),
+      id: makeId(),
       timestamp,
       type: 'outgoing',
       text
@@ -430,7 +613,7 @@ document.getElementById('btn-add-outgoing').addEventListener('click', () => {
 document.getElementById('btn-add-incoming').addEventListener('click', () => {
   const text = document.getElementById('in-message-text').value.trim();
   if (!text) return;
-  const timestamp = formatTime24('in-day-select', 'in-hour', 'in-minute');
+  const timestamp = formatTime24('in-day-select', 'in-time');
 
   if (editingMessageId && editingMessageType === 'incoming') {
     const target = state.messages.find((m) => m.id === editingMessageId);
@@ -441,7 +624,7 @@ document.getElementById('btn-add-incoming').addEventListener('click', () => {
     resetEditMode();
   } else {
     state.messages.push({
-      id: crypto.randomUUID(),
+      id: makeId(),
       timestamp,
       type: 'incoming',
       text
@@ -461,7 +644,7 @@ document.getElementById('btn-apply-pair').addEventListener('click', () => {
   const inText = document.getElementById('in-message-text').value.trim();
 
   if (outText) {
-    const outTs = formatTime24('out-day-select', 'out-hour', 'out-minute');
+    const outTs = formatTime24('out-day-select', 'out-time');
     if (editingMessageId && editingMessageType === 'outgoing') {
       const target = state.messages.find((m) => m.id === editingMessageId);
       if (target) {
@@ -470,7 +653,7 @@ document.getElementById('btn-apply-pair').addEventListener('click', () => {
       }
     } else {
       state.messages.push({
-        id: crypto.randomUUID(),
+        id: makeId(),
         timestamp: outTs,
         type: 'outgoing',
         text: outText
@@ -480,7 +663,7 @@ document.getElementById('btn-apply-pair').addEventListener('click', () => {
   }
 
   if (inText) {
-    const inTs = formatTime24('in-day-select', 'in-hour', 'in-minute');
+    const inTs = formatTime24('in-day-select', 'in-time');
     if (editingMessageId && editingMessageType === 'incoming') {
       const target = state.messages.find((m) => m.id === editingMessageId);
       if (target) {
@@ -489,7 +672,7 @@ document.getElementById('btn-apply-pair').addEventListener('click', () => {
       }
     } else {
       state.messages.push({
-        id: crypto.randomUUID(),
+        id: makeId(),
         timestamp: inTs,
         type: 'incoming',
         text: inText
@@ -501,7 +684,7 @@ document.getElementById('btn-apply-pair').addEventListener('click', () => {
   resetEditMode();
   saveState();
   renderAll();
-  editorModal.classList.add('hidden');
+  hideEditorModal();
 });
 
 document.getElementById('btn-clear-all').addEventListener('click', () => {
@@ -516,7 +699,7 @@ document.getElementById('btn-reset-default').addEventListener('click', () => {
   resetEditMode();
   saveState();
   renderAll();
-  editorModal.classList.add('hidden');
+  hideEditorModal();
 });
 
 loadState();

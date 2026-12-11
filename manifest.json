@@ -1,14 +1,18 @@
 {
-  "id": "./index.html",
+  "id": "./",
   "name": "fake sms",
   "short_name": "fake sms",
   "description": "SMS Conversation UI Simulator",
-  "start_url": "./index.html",
+  "lang": "id",
+  "dir": "ltr",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
   "background_color": "#EFF1F6",
   "theme_color": "#EFF1F6",
+  "categories": ["utilities", "productivity"],
   "icons": [
     {
       "src": "./icons/icon-192.png",
