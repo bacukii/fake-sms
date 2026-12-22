@@ -11,14 +11,14 @@ const STORE_NAME = 'appState';
 
 const DEFAULT_DATA = {
   id: 'main',
-  contactNumber: '0831-9921-3078',
+  contactNumber: '0812-0000-0000',
   draft: '',
   messages: [
     {
       id: makeId(),
       timestamp: 'Hari ini • 13:10',
       type: 'outgoing',
-      text: 'Halo Nando Damisi, kami dari J&T Express akan melakukan proses delivery paket COD dengan nomor waybill JY2233283485 ke alamat anda di GMIM Sentrum Bitung, Jl. Sam Ratulangi Taman sentrum MAESA BITUNG SULAWESI UTARA , mohon kesediaannya untuk memastikan apakah anda benar memesan barang COD senilai Rp 91,191?\nTerima kasih'
+      text: 'Halo Budi Santoso, kami dari layanan pengiriman akan mengantar paket COD dengan nomor resi JY0000000000 ke alamat Anda di Jl. Contoh No. 123, Kota Contoh. Mohon konfirmasi apakah Anda memesan barang COD senilai Rp 50.000?\nTerima kasih'
     },
     {
       id: makeId(),
@@ -80,12 +80,6 @@ if ('serviceWorker' in navigator) {
     window.location.reload();
   });
 
-  // Cek pembaruan setiap aplikasi kembali ke layar
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && swRegistration) {
-      swRegistration.update().catch(() => {});
-    }
-  });
 }
 
 const btnSwReload = document.getElementById('btn-sw-reload');
@@ -127,6 +121,14 @@ window.addEventListener('appinstalled', () => {
   if (btnInstallApp) btnInstallApp.classList.add('hidden');
 });
 
+// Tampilkan petunjuk instal untuk pengguna iOS Safari (tidak mendukung beforeinstallprompt)
+const iosInstallHint = document.getElementById('ios-install-hint');
+const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+if (iosInstallHint && isIos && !isStandalone) {
+  iosInstallHint.classList.remove('hidden');
+}
+
 function openDB() {
   if (dbInstance) return Promise.resolve(dbInstance);
   return new Promise((resolve, reject) => {
@@ -166,10 +168,15 @@ async function loadState() {
 async function saveState() {
   try {
     const db = await openDB();
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    tx.objectStore(STORE_NAME).put(state);
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+      tx.objectStore(STORE_NAME).put(state);
+    });
   } catch {
-    // Abaikan jika mode private tidak mengizinkan penulisan IndexedDB
+    // Abaikan jika mode private atau kuota penuh tidak mengizinkan penulisan IndexedDB
   }
 }
 
@@ -189,8 +196,13 @@ function flushPendingSave() {
     saveState();
   }
 }
+// Gabungkan listener visibilitychange: simpan draf saat hidden & cek update SW saat visible
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') flushPendingSave();
+  if (document.visibilityState === 'hidden') {
+    flushPendingSave();
+  } else if (document.visibilityState === 'visible' && swRegistration) {
+    swRegistration.update().catch(() => {});
+  }
 });
 window.addEventListener('pagehide', flushPendingSave);
 
@@ -280,6 +292,7 @@ function parseTimestampToInputs(ts, daySelectId, timeInputId) {
 
   if (!ts || !ts.trim()) {
     daySelect.value = '';
+    timeInput.value = '';
     return;
   }
 
@@ -298,6 +311,8 @@ function parseTimestampToInputs(ts, daySelectId, timeInputId) {
   const timeMatch = clockPart.match(/^(\d{1,2}):(\d{1,2})$/);
   if (timeMatch) {
     timeInput.value = `${clampClockValue(timeMatch[1], 23)}:${clampClockValue(timeMatch[2], 59)}`;
+  } else {
+    timeInput.value = '';
   }
 }
 
@@ -446,6 +461,15 @@ chatInput.addEventListener('input', (e) => {
   state.draft = e.target.value;
   updateComposerButtons(state.draft);
   scheduleSaveState();
+});
+
+chatInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    if (chatInput.value.trim()) {
+      document.getElementById('btn-send-or-mic').click();
+    }
+  }
 });
 
 document.getElementById('btn-send-or-mic').addEventListener('click', () => {
